@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import io.wedobooks.sdk.WeDoBooksSdk
 import io.wedobooks.sdk.models.WdbAudioController
 import io.wedobooks.sdk.models.WdbPlayerUiState
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.HeadlessPlayerEventLogger
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerCallbacks
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerLayout
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerUiState
@@ -58,10 +59,15 @@ fun HeadlessAudioSampleScreen(
         isLoading = true
         statusMessage = "Loading sample…"
         isPlayerReady = false
+        HeadlessPlayerEventLogger.start()
+        HeadlessPlayerEventLogger.log("loadSample isbn=$isbn")
         didLoad = try {
             WeDoBooksSdk.headlessAudioPlayer.loadSample(isbn = isbn, cover = null)
+            HeadlessPlayerEventLogger.log("loadSample returned")
+            HeadlessPlayerEventLogger.attachControllerListener()
             true
         } catch (e: Exception) {
+            HeadlessPlayerEventLogger.log("loadSample failed: $e")
             statusMessage = "Failed to load sample: ${e.message ?: "unknown error"}"
             false
         }

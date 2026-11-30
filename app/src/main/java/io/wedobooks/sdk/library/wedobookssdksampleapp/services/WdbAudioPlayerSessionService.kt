@@ -20,6 +20,9 @@ import io.wedobooks.sdk.models.Checkout
 import io.wedobooks.sdk.models.CustomCover
 import io.wedobooks.sdk.models.WdbAudioPlayer
 import io.wedobooks.sdk.models.WdbPlaybackStopReason
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.WdbAudioPlayerEventLogger
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.describe
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.formatPosition
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.partnerCorrelationId
 import io.wedobooks.sdk.library.wedobookssdksampleapp.utils.toCheckout
 import kotlinx.coroutines.CancellationException
@@ -55,6 +58,7 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        WdbAudioPlayerEventLogger.log("service destroyed, player released")
         serviceScope.cancel()
         session?.release()
         session = null
@@ -76,8 +80,10 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
         val builtPlayer = WeDoBooksSdk.wdbAudioPlayerBuilder()
             .setCoroutineContext(Dispatchers.Main.immediate)
             .enableCast()
+            .setCastTransferListener(WdbAudioPlayerEventLogger.castTransferListener)
             .build()
         player = builtPlayer
+        WdbAudioPlayerEventLogger.attach(builtPlayer, serviceScope)
         builtPlayer.stopReason
             .onEach { reason ->
                 Log.d("WdbAudioPlayerSession", "stopReason= $reason")
@@ -109,12 +115,16 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
         currentPlayer.stop()
         val cover = coverUrl?.let { CustomCover.Url(it) }
         // loadBook throws on every failure, so reaching prepare() means it loaded.
-        currentPlayer.loadBook(
+        WdbAudioPlayerEventLogger.log(
+            "loadBook ${checkout.describe()} initialProgress=${initialProgressMs?.let(::formatPosition)}"
+        )
+        val mediaItem = currentPlayer.loadBook(
             checkout = checkout,
             cover = cover,
             initialProgressMs = initialProgressMs,
             partnerCorrelationId = partnerCorrelationId,
         )
+        WdbAudioPlayerEventLogger.log("loadBook returned ${mediaItem.describe()}")
         currentPlayer.prepare()
         true
     }
@@ -129,10 +139,12 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
         currentPlayer.stop()
         // loadSample plays a progressive MP3 and prepares itself — no extra prepare() needed,
         // and it attaches no stats/progress, so the in-service sample stays a free preview.
+        WdbAudioPlayerEventLogger.log("loadSample isbn=$isbn")
         currentPlayer.loadSample(
             isbn = isbn,
             cover = coverUrl?.let { CustomCover.Url(it) },
         )
+        WdbAudioPlayerEventLogger.log("loadSample returned")
         true
     }
 
@@ -169,7 +181,10 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
                     val outcome = runCatching {
                         loadSampleInternal(isbn = isbn, coverUrl = coverUrl)
                     }
-                    outcome.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                    outcome.exceptionOrNull()?.let {
+                        if (it is CancellationException) throw it
+                        WdbAudioPlayerEventLogger.log("loadSample failed: $it")
+                    }
                     val loaded = outcome.getOrDefault(false)
                     val extras = Bundle().apply {
                         putBoolean(RESULT_DID_LOAD, loaded)
@@ -205,7 +220,10 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
                         initialProgressMs = initialProgressMs
                     )
                 }
-                outcome.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                outcome.exceptionOrNull()?.let {
+                    if (it is CancellationException) throw it
+                    WdbAudioPlayerEventLogger.log("loadBook failed: $it")
+                }
                 val loaded = outcome.getOrDefault(false)
                 // loadBook throws on every failure — hand the reason back to the screen.
                 val extras = Bundle().apply {

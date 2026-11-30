@@ -14,6 +14,8 @@ import io.wedobooks.sdk.WeDoBooksSdk
 import io.wedobooks.sdk.models.Checkout
 import io.wedobooks.sdk.models.WdbPlayerUiState
 import io.wedobooks.sdk.models.enums.WdbDownloadState
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.HeadlessPlayerEventLogger
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.describe
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.AudioDownloadCard
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerCallbacks
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerLayout
@@ -82,14 +84,19 @@ fun HeadlessAudioScreen(
             isLoading = true
             statusMessage = "Loading…"
             isPlayerReady = false
+            HeadlessPlayerEventLogger.start()
+            HeadlessPlayerEventLogger.log("loadAudioBook ${selectedCheckout.describe()}")
             didLoad = try {
                 WeDoBooksSdk.headlessAudioPlayer.loadAudioBook(
                     checkout = selectedCheckout,
                     cover = null,
                     partnerCorrelationId = partnerCorrelationId,
                 )
+                HeadlessPlayerEventLogger.log("loadAudioBook returned")
+                HeadlessPlayerEventLogger.attachControllerListener()
                 true
             } catch (e: Exception) {
+                HeadlessPlayerEventLogger.log("loadAudioBook failed: $e")
                 statusMessage = "Failed to load: ${e.message ?: "unknown error"}"
                 false
             }
@@ -147,6 +154,7 @@ fun HeadlessAudioScreen(
             currentState == WdbDownloadState.Finished
         ) {
             try {
+                HeadlessPlayerEventLogger.log("restartPlayerFromCurrentPosition (download finished)")
                 WeDoBooksSdk.headlessAudioPlayer.restartPlayerFromCurrentPosition()
                 statusMessage = "Switched to local source"
             } catch (e: Exception) {
@@ -253,6 +261,7 @@ fun HeadlessAudioScreen(
                 }
             },
             onStop = {
+                HeadlessPlayerEventLogger.log("stopAudioPlayer")
                 WeDoBooksSdk.bookOperations.stopAudioPlayer()
                 goBack()
             },
