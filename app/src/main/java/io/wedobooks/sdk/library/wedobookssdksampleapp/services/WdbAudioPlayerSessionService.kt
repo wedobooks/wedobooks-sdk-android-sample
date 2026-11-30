@@ -6,7 +6,9 @@ import android.util.Log
 import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -50,7 +52,21 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
         const val ARG_INITIAL_PROGRESS_MS = "arg_initial_progress_ms"
         const val LOAD_SAMPLE_COMMAND = "custom_player.load_sample"
         const val ARG_SAMPLE_ISBN = "arg_sample_isbn"
+        private const val SEEK_INCREMENT_MS = 15_000L
     }
+
+    private val seekButtons = listOf(
+        CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15)
+            .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+            .setDisplayName("Back 15 seconds")
+            .setSlots(CommandButton.SLOT_BACK)
+            .build(),
+        CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_15)
+            .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+            .setDisplayName("Forward 15 seconds")
+            .setSlots(CommandButton.SLOT_FORWARD)
+            .build(),
+    )
 
     override fun onCreate() {
         super.onCreate()
@@ -80,6 +96,8 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
         val builtPlayer = WeDoBooksSdk.wdbAudioPlayerBuilder()
             .setCoroutineContext(Dispatchers.Main.immediate)
             .enableCast()
+            .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
+            .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .setCastTransferListener(WdbAudioPlayerEventLogger.castTransferListener)
             .build()
         player = builtPlayer
@@ -99,6 +117,7 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
             .launchIn(serviceScope)
         session = MediaLibrarySession.Builder(this, builtPlayer, callback)
             .setId(SESSION_ID)
+            .setMediaButtonPreferences(seekButtons)
             .build()
     }
 
@@ -158,9 +177,23 @@ class WdbAudioPlayerSessionService : MediaLibraryService() {
                 .add(SessionCommand(LOAD_BOOK_COMMAND, Bundle.EMPTY))
                 .add(SessionCommand(LOAD_SAMPLE_COMMAND, Bundle.EMPTY))
                 .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
-                .build()
+            // The notification shows previous/next in the back/forward slots while those
+            // commands are available, which leaves no room for the 15 second buttons.
+            if (session.isMediaNotificationController(controller)) {
+                result.setAvailablePlayerCommands(
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                        .removeAll(
+                            Player.COMMAND_SEEK_TO_PREVIOUS,
+                            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                            Player.COMMAND_SEEK_TO_NEXT,
+                            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                        )
+                        .build()
+                )
+            }
+            return result.build()
         }
 
         override fun onCustomCommand(
