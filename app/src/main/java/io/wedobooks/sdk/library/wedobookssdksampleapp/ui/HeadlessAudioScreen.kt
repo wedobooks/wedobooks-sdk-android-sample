@@ -1,6 +1,7 @@
 package io.wedobooks.sdk.library.wedobookssdksampleapp.ui
 
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,10 +11,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.media3.cast.MediaRouteButton
+import androidx.media3.common.util.UnstableApi
 import io.wedobooks.sdk.WeDoBooksSdk
 import io.wedobooks.sdk.models.Checkout
 import io.wedobooks.sdk.models.WdbPlayerUiState
 import io.wedobooks.sdk.models.enums.WdbDownloadState
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.HeadlessPlayerEventLogger
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.describe
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.AudioDownloadCard
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerCallbacks
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerLayout
@@ -31,6 +36,7 @@ private const val SEEK_INTERVAL_MS = 15_000L
  * the shared [HeadlessAudioPlayerLayout]. Adds a checkout-specific download +
  * stop-audio-service card under the transport row.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun HeadlessAudioScreen(
     checkout: Checkout?,
@@ -82,14 +88,19 @@ fun HeadlessAudioScreen(
             isLoading = true
             statusMessage = "Loading…"
             isPlayerReady = false
+            HeadlessPlayerEventLogger.start()
+            HeadlessPlayerEventLogger.log("loadAudioBook ${selectedCheckout.describe()}")
             didLoad = try {
                 WeDoBooksSdk.headlessAudioPlayer.loadAudioBook(
                     checkout = selectedCheckout,
                     cover = null,
                     partnerCorrelationId = partnerCorrelationId,
                 )
+                HeadlessPlayerEventLogger.log("loadAudioBook returned")
+                HeadlessPlayerEventLogger.attachControllerListener()
                 true
             } catch (e: Exception) {
+                HeadlessPlayerEventLogger.log("loadAudioBook failed: $e")
                 statusMessage = "Failed to load: ${e.message ?: "unknown error"}"
                 false
             }
@@ -147,6 +158,7 @@ fun HeadlessAudioScreen(
             currentState == WdbDownloadState.Finished
         ) {
             try {
+                HeadlessPlayerEventLogger.log("restartPlayerFromCurrentPosition (download finished)")
                 WeDoBooksSdk.headlessAudioPlayer.restartPlayerFromCurrentPosition()
                 statusMessage = "Switched to local source"
             } catch (e: Exception) {
@@ -215,6 +227,7 @@ fun HeadlessAudioScreen(
                 withController("setPlaybackSpeed") { it.setPlaybackSpeed(speed) }
             },
         ),
+        topBarActions = { MediaRouteButton() },
     ) {
         AudioDownloadCard(
             downloadState = downloadStatus?.state,
@@ -253,6 +266,7 @@ fun HeadlessAudioScreen(
                 }
             },
             onStop = {
+                HeadlessPlayerEventLogger.log("stopAudioPlayer")
                 WeDoBooksSdk.bookOperations.stopAudioPlayer()
                 goBack()
             },
