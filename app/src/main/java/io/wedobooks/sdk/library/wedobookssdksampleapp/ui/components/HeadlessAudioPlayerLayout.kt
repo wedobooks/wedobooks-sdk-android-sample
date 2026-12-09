@@ -125,50 +125,56 @@ internal fun HeadlessAudioPlayerLayout(
     Column(
         modifier = Modifier
             .systemBarsPadding()
-            .fillMaxSize()
-            .verticalScroll(scrollState),
+            .fillMaxSize(),
     ) {
-        TopBar(title = state.screenTitle, onClose = callbacks.onClose, actions = topBarActions)
-        StatusSubheader(left = state.isbnLabel, right = state.statusMessage)
-        Spacer(modifier = Modifier.height(8.dp))
-        CoverPlaceholder()
-        Spacer(modifier = Modifier.height(28.dp))
-        TrackHeader(title = state.trackTitle, isPlaying = state.isPlaying)
-        Spacer(modifier = Modifier.height(16.dp))
-        ScrubBar(
-            sliderValue = sliderValue,
-            sliderMax = sliderMax,
-            displayedPositionMs = displayedPositionMs,
-            durationMs = state.durationMs,
-            enabled = state.controlsEnabled && state.durationMs > 0L,
-            onValueChange = { dragValue = it },
-            onValueChangeFinished = {
-                if (dragValue >= 0f) {
-                    callbacks.onSeekTo(dragValue.toLong())
-                    dragValue = -1f
-                }
-            },
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        TransportRow(
-            isPlaying = state.isPlaying,
-            controlsEnabled = state.controlsEnabled,
-            playPauseEnabled = state.playPauseEnabled,
-            onSkipBack = callbacks.onSkipBack,
-            onTogglePlayPause = callbacks.onTogglePlayPause,
-            onSkipForward = callbacks.onSkipForward,
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        SpeedChipRow(
-            playbackSpeed = state.playbackSpeed,
-            enabled = state.controlsEnabled,
-            onSpeedSelected = callbacks.onSpeedSelected,
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(scrollState),
+        ) {
+            TopBar(title = state.screenTitle, onClose = callbacks.onClose, actions = topBarActions)
+            StatusSubheader(left = state.isbnLabel, right = state.statusMessage)
+            Spacer(modifier = Modifier.height(8.dp))
+            CoverPlaceholder()
+            Spacer(modifier = Modifier.height(28.dp))
+            TrackHeader(title = state.trackTitle, isPlaying = state.isPlaying)
+            Spacer(modifier = Modifier.height(16.dp))
+            ScrubBar(
+                sliderValue = sliderValue,
+                sliderMax = sliderMax,
+                displayedPositionMs = displayedPositionMs,
+                durationMs = state.durationMs,
+                enabled = state.controlsEnabled && state.durationMs > 0L,
+                onValueChange = { dragValue = it },
+                onValueChangeFinished = {
+                    if (dragValue >= 0f) {
+                        callbacks.onSeekTo(dragValue.toLong())
+                        dragValue = -1f
+                    }
+                },
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            TransportRow(
+                isPlaying = state.isPlaying,
+                controlsEnabled = state.controlsEnabled,
+                playPauseEnabled = state.playPauseEnabled,
+                onSkipBack = callbacks.onSkipBack,
+                onTogglePlayPause = callbacks.onTogglePlayPause,
+                onSkipForward = callbacks.onSkipForward,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            SpeedChipRow(
+                playbackSpeed = state.playbackSpeed,
+                enabled = state.controlsEnabled,
+                onSpeedSelected = callbacks.onSpeedSelected,
+            )
 
-        // Optional caller-provided extras (download card, etc.)
-        Spacer(modifier = Modifier.height(28.dp))
-        bottomContent()
-        Spacer(modifier = Modifier.height(24.dp))
+            // Optional caller-provided extras (download card, etc.)
+            Spacer(modifier = Modifier.height(28.dp))
+            bottomContent()
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+        PlayerEventConsole()
     }
 }
 

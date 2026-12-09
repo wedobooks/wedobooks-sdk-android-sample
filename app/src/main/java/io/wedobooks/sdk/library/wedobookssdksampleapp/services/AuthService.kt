@@ -38,10 +38,11 @@ class AuthService private constructor() {
                 .addHeader("Content-Length", "${body.contentLength()}")
                 .addHeader("Connection", "close")
                 .build()
-            client.newCall(request).await().body?.string()?.let {
-                Log.d(TAG, it)
-                val jsonResponse = JSONObject(it)
-                jsonResponse.getString("token")
+            client.newCall(request).await().use { response ->
+                val text = response.body?.string().orEmpty()
+                Log.d(TAG, "token response ${response.code}: $text")
+                // An unknown uid is answered with plain text, not JSON.
+                runCatching { JSONObject(text).getString("token") }.getOrNull()
             }
         }
     }

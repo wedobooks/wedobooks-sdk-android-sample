@@ -141,9 +141,14 @@ fun LoginScreen(
                         .widthIn(max = 360.dp)
                         .fillMaxWidth(),
                     value = uid,
-                    onValueChange = { uid = it },
+                    onValueChange = {
+                        uid = it
+                        vm.clearError()
+                    },
                     label = { Text("User ID") },
                     singleLine = true,
+                    isError = vm.errorMessage != null,
+                    supportingText = vm.errorMessage?.let { message -> { Text(message) } },
                 )
             }
 

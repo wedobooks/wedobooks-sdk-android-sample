@@ -4,6 +4,8 @@ import android.app.Application
 import android.util.Log
 import android.widget.Toast
 import io.wedobooks.sdk.WeDoBooksSdk
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.PlayerEventLog
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.PlayerEventSource
 import io.wedobooks.sdk.library.wedobookssdksampleapp.environment.AppEnvironment
 import io.wedobooks.sdk.library.wedobookssdksampleapp.settings.applyToSdk
 import io.wedobooks.sdk.library.wedobookssdksampleapp.storage.SampleStores
@@ -75,6 +77,7 @@ class SampleApplication : Application() {
         WeDoBooksSdk.events.errorsFlow
             .onEach { error ->
                 Log.e(TAG, "SDK background error", error)
+                PlayerEventLog.log(PlayerEventSource.Sdk, "errorsFlow $error")
             }
             .launchIn(applicationScope)
     }

@@ -1,6 +1,7 @@
 package io.wedobooks.sdk.library.wedobookssdksampleapp.ui
 
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,9 +11,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.media3.cast.MediaRouteButton
+import androidx.media3.common.util.UnstableApi
 import io.wedobooks.sdk.WeDoBooksSdk
 import io.wedobooks.sdk.models.WdbAudioController
 import io.wedobooks.sdk.models.WdbPlayerUiState
+import io.wedobooks.sdk.library.wedobookssdksampleapp.playerlog.HeadlessPlayerEventLogger
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerCallbacks
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerLayout
 import io.wedobooks.sdk.library.wedobookssdksampleapp.ui.components.HeadlessAudioPlayerUiState
@@ -33,6 +37,7 @@ private const val SEEK_INTERVAL_MS = 15_000L
  * structurally identical to [HeadlessAudioScreen] and shares its [HeadlessAudioPlayerLayout]
  * shell, just driven by an ISBN instead of a checkout.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun HeadlessAudioSampleScreen(
     isbn: String,
@@ -58,10 +63,15 @@ fun HeadlessAudioSampleScreen(
         isLoading = true
         statusMessage = "Loading sample…"
         isPlayerReady = false
+        HeadlessPlayerEventLogger.start()
+        HeadlessPlayerEventLogger.log("loadSample isbn=$isbn")
         didLoad = try {
             WeDoBooksSdk.headlessAudioPlayer.loadSample(isbn = isbn, cover = null)
+            HeadlessPlayerEventLogger.log("loadSample returned")
+            HeadlessPlayerEventLogger.attachControllerListener()
             true
         } catch (e: Exception) {
+            HeadlessPlayerEventLogger.log("loadSample failed: $e")
             statusMessage = "Failed to load sample: ${e.message ?: "unknown error"}"
             false
         }
@@ -159,5 +169,6 @@ fun HeadlessAudioSampleScreen(
                 withController("setPlaybackSpeed") { it.setPlaybackSpeed(speed) }
             },
         ),
+        topBarActions = { MediaRouteButton() },
     )
 }
