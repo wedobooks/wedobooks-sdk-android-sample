@@ -10,6 +10,7 @@ import io.wedobooks.sdk.models.WdbHighlightCallback
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 
 private val Context.highlightsDataStore by preferencesDataStore(name = "sample_highlights")
 
@@ -59,6 +60,7 @@ private fun encode(highlights: List<WdbHighlight>): String = JSONArray().apply {
                 .put("color", highlight.color.name)
                 .put("note", highlight.note)
                 .put("sectionIndex", highlight.sectionIndex)
+                .put("createdDate", highlight.createdDate?.toEpochMilli())
         )
     }
 }.toString()
@@ -75,6 +77,8 @@ private fun decode(json: String): List<WdbHighlight> {
             color = WdbHighlightColor.valueOf(item.getString("color")),
             note = if (item.isNull("note")) null else item.getString("note"),
             sectionIndex = item.getInt("sectionIndex"),
+            createdDate = item.takeIf { it.has("createdDate") }
+                ?.let { Instant.ofEpochMilli(it.getLong("createdDate")) },
         )
     }
 }
